@@ -9,6 +9,11 @@ class Family < ApplicationRecord
   has_many :chore_templates, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
   has_many :scheduled_exchange_rates, dependent: :destroy
+
+  # Year Wrapped soundtrack, uploaded by a grown-up (stored like the photos, never in the repo):
+  # the background track for the non-kid slides and the drumroll before the winner reveal.
+  has_one_attached :wrapped_background
+  has_one_attached :wrapped_drumroll
   has_many :cash_out_requests, through: :child_profiles
 
   validates :name, presence: true

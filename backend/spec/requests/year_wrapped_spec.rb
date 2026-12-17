@@ -134,4 +134,42 @@ RSpec.describe "GET /year_wrapped", type: :request do
         .to eq("dates" => ["2026-12-24", "2026-12-25"], "peso_per_coin" => 5.0)
     end
   end
+
+  describe "PUT /year_wrapped/music" do
+    def audio(name = "track.mp3", type = "audio/mpeg")
+      Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/proof.png"), type, original_filename: name)
+    end
+
+    it "stores the background, drumroll and per-kid songs and returns their urls" do
+      put "/year_wrapped/music",
+          params: { background: audio("bg.mp3"), drumroll: audio("roll.mp3"), songs: { julia.id.to_s => audio("j.mp3") } },
+          headers: auth_headers(admin)
+
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json["music"]["background_url"]).to be_present
+      expect(json["music"]["drumroll_url"]).to be_present
+      songs = json["kids"].to_h { |k| [k["name"], k["song_url"]] }
+      expect(songs["Julia"]).to be_present
+      expect(songs["Cyrus"]).to be_nil
+    end
+
+    it "rejects non-audio files" do
+      put "/year_wrapped/music", params: { background: audio("x.png", "image/png") }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(family.reload.wrapped_background).not_to be_attached
+    end
+
+    it "won't attach a song to another family's kid" do
+      stranger = ChildProfile.create!(family: Family.create!(name: "Other"), name: "Stranger")
+      put "/year_wrapped/music", params: { songs: { stranger.id.to_s => audio } }, headers: auth_headers(admin)
+      expect(response).to have_http_status(:not_found)
+      expect(stranger.reload.wrapped_song).not_to be_attached
+    end
+
+    it "requires an admin" do
+      put "/year_wrapped/music", params: { background: audio }
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end
