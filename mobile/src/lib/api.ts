@@ -620,6 +620,8 @@ export interface WrappedKid {
   photo_url: string | null;
   /** Coins in the bank right now (awards and cash-outs included). */
   balance: number;
+  /** This kid's uploaded song for their chapter, if any. */
+  song_url: string | null;
   chores_count: number;
   coins_earned: number;
   average_grade: number | null;
@@ -637,6 +639,8 @@ export interface YearWrapped {
   award: { coins: number; child_ids: number[]; awarded: boolean };
   /** The scheduled Dec 24-25 rate, when a grown-up set one. */
   christmas_rate: { dates: string[]; peso_per_coin: number } | null;
+  /** The uploaded soundtrack; null slots fall back to the built-in music. */
+  music: { background_url: string | null; drumroll_url: string | null };
   totals: { chores: number; coins: number; photos: number };
   /** Ranked most chores first; coins earned breaks a tie. */
   kids: WrappedKid[];
