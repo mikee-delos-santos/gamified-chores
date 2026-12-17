@@ -25,6 +25,7 @@ export type Slide =
   | { kind: 'drumroll' }
   | { kind: 'winner'; kids: WrappedKid[] }
   | { kind: 'leaderboard' }
+  | { kind: 'christmas' }
   | { kind: 'outro' };
 
 export interface Chapter {
@@ -61,7 +62,10 @@ export function buildChapters(data: YearWrapped): Chapter[] {
   const winners = topKids(data.kids);
   const finale: Slide[] = [];
   if (winners.length > 0) finale.push({ kind: 'drumroll' }, { kind: 'winner', kids: winners });
-  finale.push({ kind: 'leaderboard' }, { kind: 'outro' });
+  finale.push({ kind: 'leaderboard' });
+  // Close on the Christmas exchange rate, when one is scheduled, to nudge the kids to cash out.
+  if (data.christmas_rate) finale.push({ kind: 'christmas' });
+  finale.push({ kind: 'outro' });
   chapters.push({ key: 'finale', slides: finale });
   return chapters;
 }
@@ -97,6 +101,9 @@ const W = {
   night: '#0b0b14',
   blue: Color.primary,
   white: '#ffffff',
+  pine: '#0d5c36',
+  berry: '#e23b3b',
+  snow: '#f4fff8',
 };
 
 const MONTHS = [
@@ -117,6 +124,17 @@ function textOn(bg: string): string {
 
 function fmtCoins(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function fmtPeso(n: number): string {
+  return `\u20B1${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
+// "Dec 24-25" from ISO dates in the same month.
+function fmtDateSpan(dates: string[]): string {
+  const days = dates.map((d) => Number(d.slice(8, 10)));
+  const month = MONTHS[Number(dates[0].slice(5, 7)) - 1].slice(0, 3);
+  return days.length > 1 ? `${month} ${days[0]}-${days[days.length - 1]}` : `${month} ${days[0]}`;
 }
 
 // A number that counts up from 0 when the slide mounts.
@@ -172,7 +190,15 @@ function Fill({ bg, children, style }: { bg: string; children: ReactNode; style?
   );
 }
 
-function Body({ children, center = false }: { children: ReactNode; center?: boolean }) {
+function Body({
+  children,
+  center = false,
+  bottom = 48,
+}: {
+  children: ReactNode;
+  center?: boolean;
+  bottom?: number;
+}) {
   return (
     <View
       style={{
@@ -181,7 +207,7 @@ function Body({ children, center = false }: { children: ReactNode; center?: bool
         zIndex: 1,
         paddingHorizontal: 28,
         paddingTop: 72,
-        paddingBottom: 48,
+        paddingBottom: bottom,
         justifyContent: 'center',
         alignItems: center ? 'center' : 'flex-start',
         gap: 18,
@@ -516,7 +542,8 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
               <View style={{ width: c.s, height: c.s, borderRadius: c.s / 2, backgroundColor: c.c }} />
             </Pop>
           ))}
-          <Body center>
+          {/* Leave room at the bottom for the presenter's award button until it's been given. */}
+          <Body center bottom={data.award.awarded ? 48 : 130}>
             <Pop translateY={20}>
               <View style={{ backgroundColor: W.plum, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 18 }}>
                 <AppText size={16} weight={900} color={W.gold} center>
@@ -555,6 +582,22 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
                 helping our home!
               </AppText>
             </Pop>
+            {data.award.awarded ? (
+              <Pop from={0.2} damping={8}>
+                <View
+                  style={{
+                    backgroundColor: W.purple,
+                    borderRadius: 99,
+                    paddingVertical: 12,
+                    paddingHorizontal: 24,
+                    marginTop: 6,
+                  }}>
+                  <AppText size={30} weight={900} color={W.lime} center>
+                    +{data.award.coins} bonus coins!
+                  </AppText>
+                </View>
+              </Pop>
+            ) : null}
           </Body>
         </Fill>
       );
@@ -598,6 +641,60 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
                 </View>
               </Pop>
             ))}
+          </Body>
+        </Fill>
+      );
+    }
+
+    case 'christmas': {
+      const rate = data.christmas_rate!;
+      const savers = data.kids.filter((k) => k.balance > 0);
+      return (
+        <Fill bg={W.pine}>
+          <Blobs colors={[W.berry, 'rgba(255,255,255,0.10)']} />
+          <Body>
+            <Pop translateY={20}>
+              <View style={{ alignSelf: 'flex-start', backgroundColor: W.berry, borderRadius: 99, paddingVertical: 6, paddingHorizontal: 14 }}>
+                <AppText size={16} weight={900} color={W.white}>
+                  Christmas special
+                </AppText>
+              </View>
+            </Pop>
+            <Pop delay={200} translateY={20}>
+              <AppText size={24} weight={800} color={W.snow}>
+                {fmtDateSpan(rate.dates)} only
+              </AppText>
+            </Pop>
+            <Pop delay={400} from={0.5}>
+              <AppText size={58} weight={900} color={W.gold} lineHeight={62}>
+                1 coin = {fmtPeso(rate.peso_per_coin)}
+              </AppText>
+            </Pop>
+            {savers.length > 0 ? (
+              <Pop delay={1000} translateY={20} style={{ alignSelf: 'stretch' }}>
+                <View style={{ gap: 10, marginTop: 6 }}>
+                  <AppText size={18} weight={800} color={W.snow}>
+                    If you cash out today:
+                  </AppText>
+                  {savers.map((k) => (
+                    <View key={k.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <KidBadge name={k.name} color={k.color} photoUrl={k.photo_url} size={40} ring={3} shadow={false} />
+                      <AppText size={20} weight={900} color={W.white} style={{ flex: 1 }}>
+                        {k.name}
+                      </AppText>
+                      <AppText size={22} weight={900} color={W.gold} tabular>
+                        {fmtPeso(Math.round(k.balance * rate.peso_per_coin * 100) / 100)}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              </Pop>
+            ) : null}
+            <Pop delay={1600}>
+              <AppText size={18} weight={800} color={W.snow} lineHeight={26}>
+                Open Faye Coins, go to Bank and tap Cash out before the 26th!
+              </AppText>
+            </Pop>
           </Body>
         </Fill>
       );

@@ -6,7 +6,7 @@ import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } fro
 
 import { AppText } from '@/components/ui/app-text';
 import { buildChapters, slideImageUrls, SlideView } from '@/components/wrapped/slides';
-import { getYearWrapped, YearWrapped } from '@/lib/api';
+import { awardYearWrapped, getYearWrapped, YearWrapped } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { WrappedMusic } from '@/lib/wrapped-music';
 
@@ -79,6 +79,24 @@ export default function WrappedScreen() {
     music?.useBuiltIn();
     setSongName(null);
   }, [music]);
+
+  // The live award: the presenter taps the button on the winner slide and the coins land.
+  const [awarding, setAwarding] = useState(false);
+  const [awardError, setAwardError] = useState<string | null>(null);
+  const giveAward = useCallback(async () => {
+    if (!token || !data || awarding) return;
+    music?.start();
+    setAwarding(true);
+    setAwardError(null);
+    try {
+      setData(await awardYearWrapped(token, data.year));
+      music?.celebrate();
+    } catch {
+      setAwardError('Could not give the award. Try again.');
+    } finally {
+      setAwarding(false);
+    }
+  }, [token, data, awarding, music]);
 
   useEffect(() => {
     if (!token) return;
@@ -221,6 +239,36 @@ export default function WrappedScreen() {
                 onPressOut={holdEnd}
               />
             </View>
+
+            {/* The award button sits above the tap zones so tapping it doesn't change slides. */}
+            {current.slide.kind === 'winner' && !data.award.awarded ? (
+              <View style={{ position: 'absolute', left: 24, right: 24, bottom: 36, alignItems: 'center', gap: 8 }}>
+                <Pressable
+                  onPress={giveAward}
+                  disabled={awarding}
+                  accessibilityLabel="Give the award"
+                  style={{
+                    backgroundColor: '#4a1fb8',
+                    borderRadius: 99,
+                    paddingVertical: 16,
+                    paddingHorizontal: 28,
+                    borderBottomWidth: 5,
+                    borderBottomColor: '#2e1275',
+                    opacity: awarding ? 0.7 : 1,
+                  }}>
+                  <AppText size={20} weight={900} color="#d4f75b" center>
+                    {awarding
+                      ? 'Giving...'
+                      : `Give ${current.slide.kids.map((k) => k.name).join(' & ')} ${data.award.coins} coins`}
+                  </AppText>
+                </Pressable>
+                {awardError ? (
+                  <AppText size={13} weight={800} color="#2a1a00">
+                    {awardError}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
 
             {/* Progress: one segment per chapter (intro, each kid, finale). */}
             <View style={{ position: 'absolute', top: 14, left: 14, right: 14, gap: 10 }}>
