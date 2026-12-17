@@ -618,6 +618,8 @@ export interface WrappedKid {
   name: string;
   color: string | null;
   photo_url: string | null;
+  /** Coins in the bank right now (awards and cash-outs included). */
+  balance: number;
   chores_count: number;
   coins_earned: number;
   average_grade: number | null;
@@ -631,6 +633,10 @@ export interface WrappedKid {
 
 export interface YearWrapped {
   year: number;
+  /** The most helpful kid's one-time bonus, handed out live from the winner slide. */
+  award: { coins: number; child_ids: number[]; awarded: boolean };
+  /** The scheduled Dec 24-25 rate, when a grown-up set one. */
+  christmas_rate: { dates: string[]; peso_per_coin: number } | null;
   totals: { chores: number; coins: number; photos: number };
   /** Ranked most chores first; coins earned breaks a tie. */
   kids: WrappedKid[];
@@ -639,5 +645,14 @@ export interface YearWrapped {
 export async function getYearWrapped(token: string, year?: number): Promise<YearWrapped> {
   const qs = year != null ? `?year=${year}` : '';
   const res = await apiFetch(`/year_wrapped${qs}`, { headers: authHeaders(token) });
+  return json<YearWrapped>(res);
+}
+
+/** Give the most helpful kid(s) their award. Idempotent; returns the refreshed recap. */
+export async function awardYearWrapped(token: string, year: number): Promise<YearWrapped> {
+  const res = await apiFetch(`/year_wrapped/award?year=${year}`, {
+    method: 'POST',
+    headers: authHeaders(token),
+  });
   return json<YearWrapped>(res);
 }

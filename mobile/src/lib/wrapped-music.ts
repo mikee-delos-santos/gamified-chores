@@ -131,6 +131,12 @@ export class WrappedMusic {
     this.applyLevels(scene === 'drumroll' ? 0.8 : 0.6);
   }
 
+  /** A ta-da on demand, e.g. when the award coins land. */
+  celebrate() {
+    if (!this.ctx || !this.started) return;
+    this.stinger(this.ctx.currentTime + 0.02);
+  }
+
   // --- internals ---
 
   private setup() {
