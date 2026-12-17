@@ -18,8 +18,8 @@ class YearWrappedController < ApplicationController
     newly.each do |kid|
       PushNotifier.notify_family(
         current_family,
-        title: "Si #{kid[:name]} ang Pinakamatulunging Anak ng #{year}!",
-        body: "+#{YearWrapped::WINNER_AWARD_COINS} na bonus coins para sa pagtulong sa ating tahanan",
+        title: "Si #{kid[:name]} ang Most Helpful Kid ng #{year}!",
+        body: "+#{YearWrapped::WINNER_AWARD_COINS} bonus coins para sa pagtulong sa bahay natin",
         url: "/",
       )
     end

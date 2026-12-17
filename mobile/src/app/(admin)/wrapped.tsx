@@ -92,7 +92,7 @@ export default function WrappedScreen() {
       setData(await awardYearWrapped(token, data.year));
       music?.celebrate();
     } catch {
-      setAwardError('Hindi naibigay ang award. Subukan ulit.');
+      setAwardError('Hindi na-award. Try ulit.');
     } finally {
       setAwarding(false);
     }
@@ -102,7 +102,7 @@ export default function WrappedScreen() {
     if (!token) return;
     getYearWrapped(token, year ? Number(year) : undefined)
       .then(setData)
-      .catch(() => setError('Hindi ma-load ang recap ng taon.'));
+      .catch(() => setError('Hindi ma-load ang Wrapped. Try ulit.'));
   }, [token, year]);
 
   const chapters = useMemo(() => (data ? buildChapters(data) : []), [data]);
@@ -231,7 +231,7 @@ export default function WrappedScreen() {
                 </AppText>
                 <Pressable onPress={close}>
                   <AppText size={16} weight={800} color="#d4f75b">
-                    Bumalik
+                    Balik
                   </AppText>
                 </Pressable>
               </>
@@ -288,8 +288,8 @@ export default function WrappedScreen() {
                   }}>
                   <AppText size={20} weight={900} color="#d4f75b" center>
                     {awarding
-                      ? 'Ibinibigay...'
-                      : `Ibigay kay ${current.slide.kids.map((k) => k.name).join(' at ')} ang ${data.award.coins} coins`}
+                      ? 'Ina-award...'
+                      : `I-award kay ${current.slide.kids.map((k) => k.name).join(' & ')} ang ${data.award.coins} coins`}
                   </AppText>
                 </Pressable>
                 {awardError ? (
@@ -363,7 +363,7 @@ export default function WrappedScreen() {
                     }}>
                     <Music size={14} color="#d4f75b" />
                     <AppText size={12} weight={800} color="#ffffff" numberOfLines={1} style={{ flexShrink: 1 }}>
-                      {songName ?? 'I-tap ang nota para pumili ng sariling kanta'}
+                      {songName ?? 'I-tap ang note para pumili ng sariling song'}
                     </AppText>
                     {songName ? (
                       <Pressable onPress={resetToBuiltInMusic} hitSlop={8} accessibilityLabel="Use built-in music">
