@@ -67,6 +67,7 @@ Rails.application.routes.draw do
 
   # End-of-year recap for admins: each kid's completed chores, proof photos and stats.
   get "year_wrapped" => "year_wrapped#show"
+  post "year_wrapped/award" => "year_wrapped#award"
 
   # Super-admin maintenance (admin-only, destructive).
   post "admin/destroy_chores" => "admin#destroy_chores"

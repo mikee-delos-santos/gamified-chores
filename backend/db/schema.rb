@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_22_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -102,8 +102,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_22_130000) do
     t.bigint "child_profile_id", null: false
     t.bigint "chore_id"
     t.datetime "created_at", null: false
+    t.string "memo"
     t.integer "reason", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.index ["child_profile_id", "memo"], name: "index_coin_transactions_on_child_profile_id_and_memo", unique: true, where: "(memo IS NOT NULL)"
     t.index ["child_profile_id"], name: "index_coin_transactions_on_child_profile_id"
     t.index ["chore_id"], name: "index_coin_transactions_on_chore_id"
   end

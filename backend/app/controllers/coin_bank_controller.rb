@@ -36,7 +36,7 @@ class CoinBankController < ApplicationController
   def label_for(tx)
     case tx.reason
     when "cash_out" then "Cashed out"
-    when "adjustment" then "Adjustment"
+    when "adjustment" then tx.memo.presence || "Adjustment"
     else tx.chore&.title || "Chore reward"
     end
   end

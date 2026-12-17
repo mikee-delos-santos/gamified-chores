@@ -5,8 +5,13 @@
 #
 # Only completed chores count: rejected/expired chores never earned anything, and open chores
 # with proof are still waiting on a grown-up.
+#
+# The most helpful kid (ties included) gets a one-time coin award the presenter hands out live
+# from the winner slide (award!), and the story closes on the Christmas exchange rate if one is
+# scheduled for Dec 24-25, to nudge the kids to cash out.
 class YearWrapped
   TIME_ZONE = "Asia/Manila".freeze
+  WINNER_AWARD_COINS = 200
 
   def initialize(family:, year:, url_for:)
     @family = family
@@ -15,11 +20,17 @@ class YearWrapped
   end
 
   def as_json(*)
-    kids = @family.child_profiles.with_attached_photo.map { |kid| kid_json(kid) }
-    kids.sort_by! { |k| [-k[:chores_count], -k[:coins_earned], k[:name]] }
+    kids = ranked_kids
+    winner_ids = winners(kids).map { |k| k[:id] }
 
     {
       year: @year,
+      award: {
+        coins: WINNER_AWARD_COINS,
+        child_ids: winner_ids,
+        awarded: winner_ids.any? && winner_ids.all? { |id| award_tx_exists?(id) }
+      },
+      christmas_rate: christmas_rate,
       totals: {
         chores: kids.sum { |k| k[:chores_count] },
         coins: kids.sum { |k| k[:coins_earned] }.round(2),
@@ -29,7 +40,56 @@ class YearWrapped
     }
   end
 
+  # Give each winner the award once. A second call (double tap, retry) changes nothing: the
+  # unique (child, memo) index rejects the duplicate. Returns the kids newly awarded.
+  def award!
+    kids = ranked_kids
+    awarded = []
+    winners(kids).each do |k|
+      next if award_tx_exists?(k[:id])
+
+      begin
+        CoinTransaction.create!(child_profile_id: k[:id], amount: WINNER_AWARD_COINS,
+                                reason: :adjustment, memo: award_memo)
+        awarded << k
+      rescue ActiveRecord::RecordNotUnique
+        next
+      end
+    end
+    awarded
+  end
+
+  def award_memo
+    "#{@year} Most Helpful Kid award"
+  end
+
   private
+
+  def ranked_kids
+    kids = @family.child_profiles.with_attached_photo.map { |kid| kid_json(kid) }
+    kids.sort_by { |k| [-k[:chores_count], -k[:coins_earned], k[:name]] }
+  end
+
+  # Everyone tied for first on the ranking keys; nobody if the top kid did no chores.
+  def winners(kids)
+    top = kids.first
+    return [] if top.nil? || top[:chores_count].zero?
+
+    kids.select { |k| k[:chores_count] == top[:chores_count] && k[:coins_earned] == top[:coins_earned] }
+  end
+
+  def award_tx_exists?(child_id)
+    CoinTransaction.exists?(child_profile_id: child_id, memo: award_memo)
+  end
+
+  # The scheduled Dec 24-25 rate, if a grown-up set one, e.g. { dates: [...], peso_per_coin: 5.0 }.
+  def christmas_rate
+    dates = [Date.new(@year, 12, 24), Date.new(@year, 12, 25)]
+    rows = @family.scheduled_exchange_rates.where(on_date: dates).order(:on_date).to_a
+    return nil if rows.empty?
+
+    { dates: rows.map(&:on_date), peso_per_coin: rows.map(&:peso_per_coin).max.to_f }
+  end
 
   def year_range
     zone = ActiveSupport::TimeZone[TIME_ZONE]
@@ -65,6 +125,8 @@ class YearWrapped
       name: kid.name,
       color: kid.color,
       photo_url: kid.photo.attached? ? @url_for.call(kid.photo) : nil,
+      # Coins in the bank right now (awards and cash-outs included), for the cash-out slide.
+      balance: kid.balance.to_f,
       chores_count: chores.size,
       coins_earned: chore_rows.sum { |r| r[:awarded] }.round(2),
       average_grade: grades.empty? ? nil : (grades.sum.to_f / grades.size).round(1),
