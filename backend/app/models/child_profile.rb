@@ -17,6 +17,8 @@ class ChildProfile < ApplicationRecord
 
   # A single avatar photo shown on the kid's chore cards (seeded via chores:seed_kid_photos).
   has_one_attached :photo
+  # This kid's song for their chapter of the Year Wrapped story.
+  has_one_attached :wrapped_song
 
   validates :name, presence: true
 

@@ -1,13 +1,27 @@
-// Background music for the Year Wrapped story (web/PWA only).
+// Music for the Year Wrapped story (web/PWA only).
 //
-// The default track is synthesized live with the Web Audio API: an upbeat four-chord loop
-// (kick, clap, hats, bass, arpeggio), so there is no audio file to license or download. A
-// grown-up can instead pick a song file from their own device; it plays from a local object URL
-// and is never uploaded. Either way, the reveal gets its own moment: the music dips under a
-// building snare roll on the drumroll slide, then a "ta-da" chord lands with the winner.
+// A grown-up uploads a soundtrack (stored with the app's photos, never in the repo): a background
+// track for the slides that aren't about one kid, a song per kid for their chapter, and a drumroll
+// for the winner reveal. The story tells the engine which scene it is on and the engine crossfades
+// to that track. Any slot without an upload falls back to sound made live with the Web Audio API:
+// an upbeat four-chord loop for the background and a building snare roll for the drumroll. The
+// presenter can also pick a song file from their own device for the background; it plays from a
+// local object URL and is never uploaded.
 //
 // Browsers only allow sound after a user gesture, so the screen calls start() from its first
-// tap or key press.
+// tap or key press. After that the page is allowed to start the other tracks on its own.
+
+export type MusicScene =
+  | { kind: 'background' }
+  | { kind: 'kid'; id: number }
+  | { kind: 'drumroll' }
+  | { kind: 'winner'; id: number };
+
+export interface MusicTracks {
+  backgroundUrl: string | null;
+  drumrollUrl: string | null;
+  kidSongs: Record<number, string | null>;
+}
 
 type Mode = 'loop' | 'drumroll';
 
@@ -17,7 +31,8 @@ const STEP = BEAT / 4; // sixteenth note
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD = 0.12;
 const MUSIC_LEVEL = 0.55;
-const SONG_LEVEL = 0.8;
+const TRACK_LEVEL = 0.85;
+const CROSSFADE = 1.2;
 
 // I - V - vi - IV in C, one bar each. MIDI note numbers.
 const CHORDS: number[][] = [
@@ -30,10 +45,18 @@ const ARP = [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1, 2, 1, 0, 1];
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
+function makeTrack(url: string, loop: boolean): HTMLAudioElement {
+  const el = new Audio(url);
+  el.loop = loop;
+  el.preload = 'auto';
+  el.volume = 0;
+  return el;
+}
+
 export class WrappedMusic {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null; // the synth loop
-  private fx: GainNode | null = null; // drumroll + stinger, never ducked
+  private fx: GainNode | null = null; // synth drumroll + stinger
   private noise: AudioBuffer | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextTime = 0;
@@ -41,9 +64,14 @@ export class WrappedMusic {
   private rollStart = 0;
   private mode: Mode = 'loop';
   private muted = false;
-  private song: HTMLAudioElement | null = null;
-  private songUrl: string | null = null;
   private started = false;
+  private scene: MusicScene = { kind: 'background' };
+
+  private background: HTMLAudioElement | null = null;
+  private drumroll: HTMLAudioElement | null = null;
+  private kidSongs = new Map<number, HTMLAudioElement>();
+  private picked: HTMLAudioElement | null = null; // a local file chosen by the presenter
+  private pickedUrl: string | null = null;
 
   get isStarted() {
     return this.started;
@@ -53,12 +81,19 @@ export class WrappedMusic {
     return this.muted;
   }
 
-  get hasSong() {
-    return this.song != null;
-  }
-
   static supported(): boolean {
     return typeof window !== 'undefined' && typeof window.AudioContext !== 'undefined';
+  }
+
+  /** Load the uploaded soundtrack. Call once the recap has loaded; safe to call again. */
+  setTracks(tracks: MusicTracks) {
+    if (!this.background && tracks.backgroundUrl) this.background = makeTrack(tracks.backgroundUrl, true);
+    if (!this.drumroll && tracks.drumrollUrl) this.drumroll = makeTrack(tracks.drumrollUrl, false);
+    for (const [id, url] of Object.entries(tracks.kidSongs)) {
+      const kidId = Number(id);
+      if (url && !this.kidSongs.has(kidId)) this.kidSongs.set(kidId, makeTrack(url, true));
+    }
+    this.applyLevels(0.6);
   }
 
   /** Call from a user gesture. Safe to call more than once. */
@@ -73,17 +108,21 @@ export class WrappedMusic {
     this.step = 0;
     this.timer = setInterval(() => this.schedule(), LOOKAHEAD_MS);
     this.applyLevels(1.5);
-    this.song?.play().catch(() => {});
   }
 
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.started = false;
-    this.song?.pause();
-    if (this.songUrl) URL.revokeObjectURL(this.songUrl);
-    this.song = null;
-    this.songUrl = null;
+    for (const el of this.allTracks()) {
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    }
+    if (this.pickedUrl) URL.revokeObjectURL(this.pickedUrl);
+    this.background = this.drumroll = this.picked = null;
+    this.pickedUrl = null;
+    this.kidSongs.clear();
     this.ctx?.close().catch(() => {});
     this.ctx = null;
   }
@@ -93,42 +132,39 @@ export class WrappedMusic {
     this.applyLevels(0.4);
   }
 
-  /** Play a song from the grown-up's device instead of the built-in loop. */
+  /** Play a song from the presenter's device as the background instead. */
   useSongFile(file: File) {
-    if (this.songUrl) URL.revokeObjectURL(this.songUrl);
-    this.song?.pause();
-    this.songUrl = URL.createObjectURL(file);
-    const audio = new Audio(this.songUrl);
-    audio.loop = true;
-    audio.volume = 0;
-    this.song = audio;
-    if (this.started) audio.play().catch(() => {});
+    this.clearPicked();
+    this.pickedUrl = URL.createObjectURL(file);
+    this.picked = makeTrack(this.pickedUrl, true);
     this.applyLevels(1);
   }
 
-  /** Back to the built-in loop. */
+  /** Drop the locally picked song and go back to the uploaded (or built-in) background. */
   useBuiltIn() {
-    this.song?.pause();
-    if (this.songUrl) URL.revokeObjectURL(this.songUrl);
-    this.song = null;
-    this.songUrl = null;
+    this.clearPicked();
     this.applyLevels(1);
   }
 
-  /** Follow the story: dip the music and roll the snare on the drumroll slide. */
-  setScene(scene: 'drumroll' | 'winner' | 'other') {
-    if (!this.ctx) return;
-    if (scene === 'drumroll') {
-      if (this.mode !== 'drumroll') {
-        this.mode = 'drumroll';
-        this.rollStart = this.ctx.currentTime;
+  /** Follow the story. Each scene crossfades to its track. */
+  setScene(scene: MusicScene) {
+    const prev = this.scene;
+    this.scene = scene;
+    const ctx = this.ctx;
+
+    if (scene.kind === 'drumroll' && prev.kind !== 'drumroll') {
+      if (this.drumroll) {
+        this.drumroll.currentTime = 0;
+      } else if (ctx) {
+        this.rollStart = ctx.currentTime;
       }
-    } else {
-      const wasRolling = this.mode === 'drumroll';
-      this.mode = 'loop';
-      if (wasRolling && scene === 'winner' && this.started) this.stinger(this.ctx.currentTime + 0.02);
     }
-    this.applyLevels(scene === 'drumroll' ? 0.8 : 0.6);
+    // No uploaded drumroll means the synth roll played; land it with the ta-da.
+    if (scene.kind === 'winner' && prev.kind === 'drumroll' && !this.drumroll && ctx && this.started) {
+      this.stinger(ctx.currentTime + 0.02);
+    }
+    this.mode = scene.kind === 'drumroll' && !this.drumroll ? 'drumroll' : 'loop';
+    this.applyLevels(scene.kind === 'drumroll' ? 0.5 : CROSSFADE);
   }
 
   /** A ta-da on demand, e.g. when the award coins land. */
@@ -138,6 +174,35 @@ export class WrappedMusic {
   }
 
   // --- internals ---
+
+  private clearPicked() {
+    if (this.picked) {
+      this.picked.pause();
+      this.picked = null;
+    }
+    if (this.pickedUrl) URL.revokeObjectURL(this.pickedUrl);
+    this.pickedUrl = null;
+  }
+
+  private allTracks(): HTMLAudioElement[] {
+    return [this.background, this.drumroll, this.picked, ...this.kidSongs.values()].filter(
+      (el): el is HTMLAudioElement => el != null,
+    );
+  }
+
+  // The file that should be playing for the current scene, or null for the synth.
+  private activeTrack(): HTMLAudioElement | null {
+    const bg = this.picked ?? this.background;
+    switch (this.scene.kind) {
+      case 'drumroll':
+        return this.drumroll;
+      case 'kid':
+      case 'winner':
+        return this.kidSongs.get(this.scene.id) ?? bg;
+      default:
+        return bg;
+    }
+  }
 
   private setup() {
     const ctx = new AudioContext();
@@ -156,22 +221,27 @@ export class WrappedMusic {
     this.ctx = ctx;
   }
 
-  // Fade the synth loop / picked song to where they should be for the current state.
+  // Crossfade every track (and the synth loop) to where it should be for the current scene.
   private applyLevels(fade: number) {
-    const ctx = this.ctx;
     const loud = this.started && !this.muted;
-    const ducked = this.mode === 'drumroll';
+    const active = this.activeTrack();
+
+    for (const el of this.allTracks()) {
+      const target = loud && el === active ? TRACK_LEVEL : 0;
+      if (target > 0 && el.paused) el.play().catch(() => {});
+      fadeElement(el, target, fade * 1000, () => {
+        if (el.volume === 0 && el !== this.activeTrack()) el.pause();
+      });
+    }
+
+    const ctx = this.ctx;
     if (ctx && this.master && this.fx) {
-      const synth = loud && !this.song ? (ducked ? 0 : MUSIC_LEVEL) : 0;
+      const synthLoop = loud && active == null && this.scene.kind !== 'drumroll' ? MUSIC_LEVEL : 0;
       const t = ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
       this.master.gain.setValueAtTime(this.master.gain.value, t);
-      this.master.gain.linearRampToValueAtTime(synth, t + fade);
+      this.master.gain.linearRampToValueAtTime(synthLoop, t + fade);
       this.fx.gain.setValueAtTime(this.muted ? 0 : 1, t);
-    }
-    if (this.song) {
-      const target = loud ? (ducked ? 0.12 : SONG_LEVEL) : 0;
-      fadeElement(this.song, target, fade * 1000);
     }
   }
 
@@ -190,7 +260,7 @@ export class WrappedMusic {
       this.rollHit(t);
       return;
     }
-    if (this.song) return; // the picked song is the music; the synth stays quiet
+    if (this.activeTrack()) return; // a real track is playing; the synth stays quiet
     const s = step % 16;
     const chord = CHORDS[Math.floor(step / 16)];
     if (s % 4 === 0) this.kick(t);
@@ -303,7 +373,7 @@ export class WrappedMusic {
 }
 
 // HTMLAudioElement has no ramp, so step its volume on a timer.
-function fadeElement(el: HTMLAudioElement, target: number, ms: number) {
+function fadeElement(el: HTMLAudioElement, target: number, ms: number, done?: () => void) {
   const anyEl = el as HTMLAudioElement & { _fade?: ReturnType<typeof setInterval> };
   if (anyEl._fade) clearInterval(anyEl._fade);
   const from = el.volume;
@@ -315,6 +385,7 @@ function fadeElement(el: HTMLAudioElement, target: number, ms: number) {
     if (i >= steps && anyEl._fade) {
       clearInterval(anyEl._fade);
       anyEl._fade = undefined;
+      done?.();
     }
   }, 40);
 }

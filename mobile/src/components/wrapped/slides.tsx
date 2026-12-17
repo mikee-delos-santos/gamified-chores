@@ -107,8 +107,8 @@ const W = {
 };
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo',
+  'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre',
 ];
 
 const KID_FALLBACK = Color.primary;
@@ -130,7 +130,7 @@ function fmtPeso(n: number): string {
   return `\u20B1${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
-// "Dec 24-25" from ISO dates in the same month.
+// "Dis 24-25" from ISO dates in the same month.
 function fmtDateSpan(dates: string[]): string {
   const days = dates.map((d) => Number(d.slice(8, 10)));
   const month = MONTHS[Number(dates[0].slice(5, 7)) - 1].slice(0, 3);
@@ -271,7 +271,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             </Pop>
             <Pop delay={900} from={0.9}>
               <AppText size={20} weight={700} color={W.white} lineHeight={28}>
-                A whole year of helping around the house. Let&apos;s see who helped the most.
+                Isang buong taon ng pagtulong sa bahay. Tingnan natin kung sino ang pinakamatulungin!
               </AppText>
             </Pop>
           </Body>
@@ -285,7 +285,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Body>
             <Pop translateY={20}>
               <AppText size={26} weight={800} color={W.plum} lineHeight={32}>
-                Together, this family finished
+                Sama-sama, natapos ng ating pamilya ang
               </AppText>
             </Pop>
             <Pop delay={200} from={0.6}>
@@ -293,16 +293,16 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             </Pop>
             <Pop delay={300}>
               <AppText size={30} weight={900} color={W.plum}>
-                chores
+                gawain
               </AppText>
             </Pop>
             <Pop delay={1200} translateY={20}>
               <View style={{ gap: 6 }}>
                 <AppText size={22} weight={800} color={W.white}>
-                  {fmtCoins(data.totals.coins)} coins earned
+                  {fmtCoins(data.totals.coins)} coins ang naipon
                 </AppText>
                 <AppText size={22} weight={800} color={W.white}>
-                  {data.totals.photos} proof photos snapped
+                  {data.totals.photos} litratong patunay ang nakunan
                 </AppText>
               </View>
             </Pop>
@@ -319,7 +319,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Body center>
             <Pop translateY={20}>
               <AppText size={22} weight={800} color={fg} center>
-                Next up
+                Susunod...
               </AppText>
             </Pop>
             <Pop delay={250} from={0.3}>
@@ -339,7 +339,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             {slide.kid.chores_count === 0 ? (
               <Pop delay={1000}>
                 <AppText size={22} weight={700} color={fg} center lineHeight={30}>
-                  No chores on the board this year. Warming up for next year!
+                  Wala pang gawain ngayong taon. Bawi sa susunod na taon!
                 </AppText>
               </Pop>
             ) : null}
@@ -356,7 +356,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Body>
             <Pop translateY={20}>
               <AppText size={26} weight={800} color={W.white} lineHeight={32}>
-                {kid.name} finished
+                Natapos ni {kid.name} ang
               </AppText>
             </Pop>
             <Pop delay={200} from={0.6}>
@@ -364,25 +364,25 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             </Pop>
             <Pop delay={300}>
               <AppText size={30} weight={900} color={W.white}>
-                {kid.chores_count === 1 ? 'chore' : 'chores'}
+                gawain
               </AppText>
             </Pop>
             <Pop delay={1100} translateY={20}>
               <View style={{ gap: 10 }}>
                 <AppText size={22} weight={800} color={W.white}>
-                  and earned {fmtCoins(kid.coins_earned)} coins
+                  at kumita ng {fmtCoins(kid.coins_earned)} coins
                 </AppText>
                 {kid.average_grade != null ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Stars grade={Math.round(kid.average_grade)} size={24} color={W.gold} />
                     <AppText size={20} weight={800} color={W.white}>
-                      {kid.average_grade.toFixed(1)} average
+                      {kid.average_grade.toFixed(1)} average na bituin
                     </AppText>
                   </View>
                 ) : null}
                 {kid.five_star_count > 0 ? (
                   <AppText size={20} weight={700} color={W.white}>
-                    {kid.five_star_count} perfect 5-star {kid.five_star_count === 1 ? 'job' : 'jobs'}
+                    {kid.five_star_count} perpektong 5-star na gawa
                   </AppText>
                 ) : null}
               </View>
@@ -402,7 +402,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
               <>
                 <Pop translateY={20}>
                   <AppText size={22} weight={800} color={W.cocoa}>
-                    {kid.name}&apos;s signature chore
+                    Paboritong gawain ni {kid.name}
                   </AppText>
                 </Pop>
                 <Pop delay={250} from={0.7}>
@@ -412,7 +412,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
                 </Pop>
                 <Pop delay={500}>
                   <AppText size={22} weight={800} color={W.cocoa}>
-                    done {kid.top_chore.count} {kid.top_chore.count === 1 ? 'time' : 'times'}
+                    {kid.top_chore.count === 1 ? 'ginawa nang isang beses' : `ginawa nang ${kid.top_chore.count} beses`}
                   </AppText>
                 </Pop>
               </>
@@ -421,13 +421,13 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
               <Pop delay={1300} translateY={20}>
                 <View style={{ marginTop: 26, gap: 4 }}>
                   <AppText size={20} weight={800} color={W.cocoa}>
-                    Busiest month
+                    Pinakaabalang buwan
                   </AppText>
                   <AppText size={40} weight={900} color={W.white} lineHeight={44}>
                     {MONTHS[kid.busiest_month.month - 1]}
                   </AppText>
                   <AppText size={20} weight={800} color={W.cocoa}>
-                    {kid.busiest_month.count} {kid.busiest_month.count === 1 ? 'chore' : 'chores'}
+                    {kid.busiest_month.count} gawain
                   </AppText>
                 </View>
               </Pop>
@@ -440,10 +440,8 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
     case 'photo': {
       const { kid, chore, url } = slide;
       const accent = kid.color ?? KID_FALLBACK;
-      const date = new Date(chore.completed_at).toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-      });
+      const done = new Date(chore.completed_at);
+      const date = `${MONTHS[done.getMonth()]} ${done.getDate()}`;
       return (
         <Fill bg={W.night}>
           <Image
@@ -454,7 +452,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           />
           <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: 70, paddingBottom: 40, gap: 18 }}>
             <AppText size={16} weight={800} color={W.white} style={{ opacity: 0.85 }}>
-              {kid.name}&apos;s highlight reel  {slide.n}/{slide.of}
+              Mga highlight ni {kid.name}  {slide.n}/{slide.of}
             </AppText>
             <Pop from={0.85} style={{ flex: 1 }}>
               <View
@@ -496,7 +494,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Blobs colors={[kid.color ?? KID_FALLBACK, 'rgba(255,255,255,0.08)']} />
           <Body>
             <AppText size={24} weight={900} color={W.lime}>
-              {kid.name}&apos;s highlight reel
+              Mga highlight ni {kid.name}
             </AppText>
             {recent.map((c, i) => (
               <Pop key={c.id} delay={150 + i * 120} translateY={14}>
@@ -516,7 +514,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Body center>
             <Pop translateY={20}>
               <AppText size={28} weight={800} color={W.white} center lineHeight={36}>
-                And the most helpful kid of {data.year} is...
+                At ang pinakamatulunging anak ng {data.year} ay...
               </AppText>
             </Pop>
             <Pop delay={900} from={0.2}>
@@ -547,14 +545,14 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             <Pop translateY={20}>
               <View style={{ backgroundColor: W.plum, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 18 }}>
                 <AppText size={16} weight={900} color={W.gold} center>
-                  {tie ? 'Most Helpful Kids' : 'Most Helpful Kid'} of {data.year}
+                  {tie ? 'Mga Pinakamatulunging Anak' : 'Pinakamatulunging Anak'} ng {data.year}
                 </AppText>
               </View>
             </Pop>
             {tie ? (
               <Pop translateY={20}>
                 <AppText size={30} weight={900} color={W.plum} center>
-                  It&apos;s a tie!
+                  Tabla!
                 </AppText>
               </Pop>
             ) : null}
@@ -573,13 +571,13 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             </View>
             <Pop delay={500} translateY={30}>
               <AppText size={tie ? 48 : 72} weight={900} color={W.plum} center lineHeight={tie ? 52 : 76}>
-                {slide.kids.map((k) => k.name).join(' & ')}
+                {slide.kids.map((k) => k.name).join(' at ')}
               </AppText>
             </Pop>
             <Pop delay={900}>
               <AppText size={22} weight={800} color={W.cocoa} center lineHeight={30}>
-                {top.chores_count} chores and {fmtCoins(top.coins_earned)} coins.{'\n'}Thank you for
-                helping our home!
+                {top.chores_count} gawain at {fmtCoins(top.coins_earned)} coins.{'\n'}Salamat sa pagtulong sa
+                ating tahanan!
               </AppText>
             </Pop>
             {data.award.awarded ? (
@@ -593,7 +591,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
                     marginTop: 6,
                   }}>
                   <AppText size={30} weight={900} color={W.lime} center>
-                    +{data.award.coins} bonus coins!
+                    +{data.award.coins} na bonus coins!
                   </AppText>
                 </View>
               </Pop>
@@ -609,7 +607,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
         <Fill bg={W.purple}>
           <Body>
             <AppText size={30} weight={900} color={W.lime}>
-              {data.year} leaderboard
+              Ranggo ng {data.year}
             </AppText>
             {data.kids.map((k, i) => (
               <Pop key={k.id} delay={200 + i * 250} translateY={20} style={{ alignSelf: 'stretch' }}>
@@ -624,7 +622,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
                         {k.name}
                       </AppText>
                       <AppText size={15} weight={700} color={W.lime}>
-                        {k.chores_count} chores, {fmtCoins(k.coins_earned)} coins
+                        {k.chores_count} gawain, {fmtCoins(k.coins_earned)} coins
                       </AppText>
                     </View>
                   </View>
@@ -656,13 +654,13 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             <Pop translateY={20}>
               <View style={{ alignSelf: 'flex-start', backgroundColor: W.berry, borderRadius: 99, paddingVertical: 6, paddingHorizontal: 14 }}>
                 <AppText size={16} weight={900} color={W.white}>
-                  Christmas special
+                  Pamaskong Handog
                 </AppText>
               </View>
             </Pop>
             <Pop delay={200} translateY={20}>
               <AppText size={24} weight={800} color={W.snow}>
-                {fmtDateSpan(rate.dates)} only
+                {fmtDateSpan(rate.dates)} lang
               </AppText>
             </Pop>
             <Pop delay={400} from={0.5}>
@@ -674,7 +672,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
               <Pop delay={1000} translateY={20} style={{ alignSelf: 'stretch' }}>
                 <View style={{ gap: 10, marginTop: 6 }}>
                   <AppText size={18} weight={800} color={W.snow}>
-                    If you cash out today:
+                    Kung mag-cash out ka ngayon:
                   </AppText>
                   {savers.map((k) => (
                     <View key={k.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -692,7 +690,7 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
             ) : null}
             <Pop delay={1600}>
               <AppText size={18} weight={800} color={W.snow} lineHeight={26}>
-                Open Faye Coins, go to Bank and tap Cash out before the 26th!
+                Buksan ang Faye Coins, pumunta sa Bank, at i-tap ang Cash out bago mag-Disyembre 26!
               </AppText>
             </Pop>
           </Body>
@@ -707,12 +705,12 @@ export function SlideView({ slide, data }: { slide: Slide; data: YearWrapped }) 
           <Body>
             <Pop translateY={30}>
               <AppText size={48} weight={900} color={W.white} lineHeight={52}>
-                Thank you for an amazing {data.year}!
+                Salamat sa napakagandang {data.year}!
               </AppText>
             </Pop>
             <Pop delay={600} translateY={20}>
               <AppText size={22} weight={800} color={W.lime} lineHeight={30}>
-                See you in {data.year + 1}.
+                Kita-kits sa {data.year + 1}!
               </AppText>
             </Pop>
           </Body>

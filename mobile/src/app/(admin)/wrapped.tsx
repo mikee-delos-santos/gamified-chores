@@ -8,7 +8,7 @@ import { AppText } from '@/components/ui/app-text';
 import { buildChapters, slideImageUrls, SlideView } from '@/components/wrapped/slides';
 import { awardYearWrapped, getYearWrapped, YearWrapped } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { WrappedMusic } from '@/lib/wrapped-music';
+import { type MusicScene, WrappedMusic } from '@/lib/wrapped-music';
 
 // Every slide is laid out on a 390pt-wide phone canvas and scaled to fit, so the same story
 // looks right on a phone and when it is screen-shared from a laptop.
@@ -92,7 +92,7 @@ export default function WrappedScreen() {
       setData(await awardYearWrapped(token, data.year));
       music?.celebrate();
     } catch {
-      setAwardError('Could not give the award. Try again.');
+      setAwardError('Hindi naibigay ang award. Subukan ulit.');
     } finally {
       setAwarding(false);
     }
@@ -102,7 +102,7 @@ export default function WrappedScreen() {
     if (!token) return;
     getYearWrapped(token, year ? Number(year) : undefined)
       .then(setData)
-      .catch(() => setError('Could not load the year recap.'));
+      .catch(() => setError('Hindi ma-load ang recap ng taon.'));
   }, [token, year]);
 
   const chapters = useMemo(() => (data ? buildChapters(data) : []), [data]);
@@ -137,12 +137,42 @@ export default function WrappedScreen() {
 
   const current = flat[index];
 
-  // The music follows the story: a snare roll under the drumroll slide, a ta-da on the winner.
-  const kind = current?.slide.kind;
+  // Hand the uploaded soundtrack to the engine once the recap is in.
   useEffect(() => {
-    if (!music || !kind) return;
-    music.setScene(kind === 'drumroll' ? 'drumroll' : kind === 'winner' ? 'winner' : 'other');
-  }, [music, kind]);
+    if (!music || !data) return;
+    music.setTracks({
+      backgroundUrl: data.music.background_url,
+      drumrollUrl: data.music.drumroll_url,
+      kidSongs: Object.fromEntries(data.kids.map((k) => [k.id, k.song_url])),
+    });
+  }, [music, data]);
+
+  // The music follows the story: each kid's chapter plays their song, the drumroll plays before
+  // the winner, the winner gets their own song, and everything else plays the background track.
+  const scene: MusicScene | null = useMemo(() => {
+    const slide = current?.slide;
+    if (!slide) return null;
+    switch (slide.kind) {
+      case 'kidIntro':
+      case 'kidStats':
+      case 'kidFavorites':
+      case 'photo':
+      case 'choreList':
+        return { kind: 'kid', id: slide.kid.id };
+      case 'drumroll':
+        return { kind: 'drumroll' };
+      case 'winner':
+        return { kind: 'winner', id: slide.kids[0].id };
+      default:
+        return { kind: 'background' };
+    }
+  }, [current]);
+  const sceneKey = scene ? `${scene.kind}:${'id' in scene ? scene.id : ''}` : '';
+  useEffect(() => {
+    if (music && scene) music.setScene(scene);
+    // Only react when the scene actually changes, not on every slide within it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [music, sceneKey]);
 
   // Photo slides play on their own unless paused.
   useEffect(() => {
@@ -201,7 +231,7 @@ export default function WrappedScreen() {
                 </AppText>
                 <Pressable onPress={close}>
                   <AppText size={16} weight={800} color="#d4f75b">
-                    Go back
+                    Bumalik
                   </AppText>
                 </Pressable>
               </>
@@ -258,8 +288,8 @@ export default function WrappedScreen() {
                   }}>
                   <AppText size={20} weight={900} color="#d4f75b" center>
                     {awarding
-                      ? 'Giving...'
-                      : `Give ${current.slide.kids.map((k) => k.name).join(' & ')} ${data.award.coins} coins`}
+                      ? 'Ibinibigay...'
+                      : `Ibigay kay ${current.slide.kids.map((k) => k.name).join(' at ')} ang ${data.award.coins} coins`}
                   </AppText>
                 </Pressable>
                 {awardError ? (
@@ -333,7 +363,7 @@ export default function WrappedScreen() {
                     }}>
                     <Music size={14} color="#d4f75b" />
                     <AppText size={12} weight={800} color="#ffffff" numberOfLines={1} style={{ flexShrink: 1 }}>
-                      {songName ?? 'Tap the note to pick your own song'}
+                      {songName ?? 'I-tap ang nota para pumili ng sariling kanta'}
                     </AppText>
                     {songName ? (
                       <Pressable onPress={resetToBuiltInMusic} hitSlop={8} accessibilityLabel="Use built-in music">

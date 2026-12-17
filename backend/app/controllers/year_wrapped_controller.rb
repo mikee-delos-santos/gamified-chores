@@ -18,11 +18,30 @@ class YearWrappedController < ApplicationController
     newly.each do |kid|
       PushNotifier.notify_family(
         current_family,
-        title: "#{kid[:name]} is the Most Helpful Kid of #{year}!",
-        body: "+#{YearWrapped::WINNER_AWARD_COINS} bonus coins for helping our home",
+        title: "Si #{kid[:name]} ang Pinakamatulunging Anak ng #{year}!",
+        body: "+#{YearWrapped::WINNER_AWARD_COINS} na bonus coins para sa pagtulong sa ating tahanan",
         url: "/",
       )
     end
+
+    render json: wrapped.as_json
+  end
+
+  # PUT /year_wrapped/music (multipart) - upload the soundtrack. Any of: background, drumroll,
+  # songs[<child_profile_id>]. Audio only; each upload replaces that slot's previous file.
+  def music
+    files = { background: params[:background], drumroll: params[:drumroll] }.compact
+    songs = params[:songs].respond_to?(:to_unsafe_h) ? params[:songs].to_unsafe_h : {}
+    all = files.values + songs.values
+    return render json: { error: "no files" }, status: :bad_request if all.empty?
+    unless all.all? { |f| f.respond_to?(:content_type) && f.content_type.to_s.start_with?("audio/") }
+      return render json: { error: "audio files only" }, status: :unprocessable_entity
+    end
+
+    kids = songs.keys.index_with { |id| current_family.child_profiles.find(id) }
+    current_family.wrapped_background.attach(files[:background]) if files[:background]
+    current_family.wrapped_drumroll.attach(files[:drumroll]) if files[:drumroll]
+    songs.each { |id, file| kids[id].wrapped_song.attach(file) }
 
     render json: wrapped.as_json
   end

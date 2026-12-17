@@ -31,6 +31,10 @@ class YearWrapped
         awarded: winner_ids.any? && winner_ids.all? { |id| award_tx_exists?(id) }
       },
       christmas_rate: christmas_rate,
+      music: {
+        background_url: attachment_url(@family.wrapped_background),
+        drumroll_url: attachment_url(@family.wrapped_drumroll)
+      },
       totals: {
         chores: kids.sum { |k| k[:chores_count] },
         coins: kids.sum { |k| k[:coins_earned] }.round(2),
@@ -91,6 +95,10 @@ class YearWrapped
     { dates: rows.map(&:on_date), peso_per_coin: rows.map(&:peso_per_coin).max.to_f }
   end
 
+  def attachment_url(attachment)
+    attachment.attached? ? @url_for.call(attachment) : nil
+  end
+
   def year_range
     zone = ActiveSupport::TimeZone[TIME_ZONE]
     start = zone.local(@year, 1, 1)
@@ -127,6 +135,7 @@ class YearWrapped
       photo_url: kid.photo.attached? ? @url_for.call(kid.photo) : nil,
       # Coins in the bank right now (awards and cash-outs included), for the cash-out slide.
       balance: kid.balance.to_f,
+      song_url: attachment_url(kid.wrapped_song),
       chores_count: chores.size,
       coins_earned: chore_rows.sum { |r| r[:awarded] }.round(2),
       average_grade: grades.empty? ? nil : (grades.sum.to_f / grades.size).round(1),
