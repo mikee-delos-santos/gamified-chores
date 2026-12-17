@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Maximize, Pause, Play, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Maximize, Music, Pause, Play, Volume2, VolumeX, X } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { AppText } from '@/components/ui/app-text';
 import { buildChapters, slideImageUrls, SlideView } from '@/components/wrapped/slides';
 import { getYearWrapped, YearWrapped } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { WrappedMusic } from '@/lib/wrapped-music';
 
 // Every slide is laid out on a 390pt-wide phone canvas and scaled to fit, so the same story
 // looks right on a phone and when it is screen-shared from a laptop.
@@ -16,7 +17,8 @@ const PHOTO_MS = 3500;
 
 // The end-of-year recap, presented like a story: tap the right side (or press the right arrow
 // or space) to go forward, the left side (or left arrow) to go back. Photo slides advance by
-// themselves; hold the screen or press P to pause. Admin-only by living in the (admin) group.
+// themselves; hold the screen or press P to pause. Background music (web only) starts on the
+// first tap or key press, since browsers block sound until then; M mutes it. Admin-only by living in the (admin) group.
 export default function WrappedScreen() {
   const router = useRouter();
   const { token } = useSession();
@@ -38,6 +40,45 @@ export default function WrappedScreen() {
     holding.current = false;
     setPaused(false);
   }, []);
+
+  // One music engine for the life of the screen; web only (it needs Web Audio).
+  const music = useMemo(() => (WrappedMusic.supported() ? new WrappedMusic() : null), []);
+  const [musicOn, setMusicOn] = useState(true);
+  const [songName, setSongName] = useState<string | null>(null);
+  useEffect(() => () => music?.stop(), [music]);
+
+  // Any presenter interaction counts as the gesture that unlocks audio.
+  const wake = useCallback(() => music?.start(), [music]);
+
+  const toggleMusic = useCallback(() => {
+    if (!music) return;
+    music.start();
+    setMusicOn((on) => {
+      music.setMuted(on);
+      return !on;
+    });
+  }, [music]);
+
+  // Let a grown-up play their own song from this device instead of the built-in loop.
+  const pickSong = useCallback(() => {
+    if (!music || Platform.OS !== 'web') return;
+    music.start();
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      music.useSongFile(file);
+      setSongName(file.name.replace(/\.[^.]+$/, ''));
+    };
+    input.click();
+  }, [music]);
+
+  const resetToBuiltInMusic = useCallback(() => {
+    music?.useBuiltIn();
+    setSongName(null);
+  }, [music]);
 
   useEffect(() => {
     if (!token) return;
@@ -63,17 +104,34 @@ export default function WrappedScreen() {
     else router.replace('/(admin)/(tabs)/kids');
   }, [router]);
 
-  const next = useCallback(() => setIndex((i) => Math.min(i + 1, Math.max(flat.length - 1, 0))), [flat.length]);
-  const prev = useCallback(() => setIndex((i) => Math.max(i - 1, 0)), []);
+  const advance = useCallback(
+    () => setIndex((i) => Math.min(i + 1, Math.max(flat.length - 1, 0))),
+    [flat.length],
+  );
+  const next = useCallback(() => {
+    wake();
+    advance();
+  }, [wake, advance]);
+  const prev = useCallback(() => {
+    wake();
+    setIndex((i) => Math.max(i - 1, 0));
+  }, [wake]);
 
   const current = flat[index];
+
+  // The music follows the story: a snare roll under the drumroll slide, a ta-da on the winner.
+  const kind = current?.slide.kind;
+  useEffect(() => {
+    if (!music || !kind) return;
+    music.setScene(kind === 'drumroll' ? 'drumroll' : kind === 'winner' ? 'winner' : 'other');
+  }, [music, kind]);
 
   // Photo slides play on their own unless paused.
   useEffect(() => {
     if (!current || current.slide.kind !== 'photo' || paused) return;
-    const t = setTimeout(next, PHOTO_MS);
+    const t = setTimeout(advance, PHOTO_MS);
     return () => clearTimeout(t);
-  }, [current, paused, next]);
+  }, [current, paused, advance]);
 
   // Presenter keys on web (laptop screen share).
   useEffect(() => {
@@ -87,14 +145,17 @@ export default function WrappedScreen() {
       } else if (e.key === 'p' || e.key === 'P') {
         setPaused((p) => !p);
       } else if (e.key === 'f' || e.key === 'F') {
+        wake();
         toggleFullscreen();
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMusic();
       } else if (e.key === 'Escape' && !document.fullscreenElement) {
         close();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next, prev, close]);
+  }, [next, prev, close, wake, toggleMusic]);
 
   // A portrait story card: the full screen on a phone, a centered 9:16 card on a wide screen.
   const landscape = winW > winH * 0.8;
@@ -184,8 +245,23 @@ export default function WrappedScreen() {
                     {paused ? <Play size={18} color="#fff" /> : <Pause size={18} color="#fff" />}
                   </IconButton>
                 ) : null}
+                {music ? (
+                  <>
+                    <IconButton onPress={pickSong} label="Pick a song">
+                      <Music size={18} color="#fff" />
+                    </IconButton>
+                    <IconButton onPress={toggleMusic} label={musicOn ? 'Mute music' : 'Play music'}>
+                      {musicOn ? <Volume2 size={18} color="#fff" /> : <VolumeX size={18} color="#fff" />}
+                    </IconButton>
+                  </>
+                ) : null}
                 {Platform.OS === 'web' ? (
-                  <IconButton onPress={toggleFullscreen} label="Full screen">
+                  <IconButton
+                    onPress={() => {
+                      wake();
+                      toggleFullscreen();
+                    }}
+                    label="Full screen">
                     <Maximize size={18} color="#fff" />
                   </IconButton>
                 ) : null}
@@ -193,6 +269,32 @@ export default function WrappedScreen() {
                   <X size={20} color="#fff" />
                 </IconButton>
               </View>
+              {/* Before the show starts, say what will play and how to change it. */}
+              {music && index === 0 ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      maxWidth: 320,
+                      backgroundColor: 'rgba(0,0,0,0.32)',
+                      borderRadius: 99,
+                      paddingVertical: 6,
+                      paddingHorizontal: 12,
+                    }}>
+                    <Music size={14} color="#d4f75b" />
+                    <AppText size={12} weight={800} color="#ffffff" numberOfLines={1} style={{ flexShrink: 1 }}>
+                      {songName ?? 'Tap the note to pick your own song'}
+                    </AppText>
+                    {songName ? (
+                      <Pressable onPress={resetToBuiltInMusic} hitSlop={8} accessibilityLabel="Use built-in music">
+                        <X size={14} color="#ffffff" />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              ) : null}
             </View>
           </View>
         )}
