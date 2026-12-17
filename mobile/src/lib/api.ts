@@ -601,3 +601,43 @@ export async function resetAllCoins(token: string): Promise<{ removed_transactio
   const res = await apiFetch('/admin/reset_coins', { method: 'POST', headers: authHeaders(token) });
   return json<{ removed_transactions: number }>(res);
 }
+
+// --- Year Wrapped (admin): the end-of-year recap ---
+
+export interface WrappedChore {
+  id: number;
+  title: string;
+  completed_at: string;
+  grade: number | null;
+  awarded: number;
+  photo_urls: string[];
+}
+
+export interface WrappedKid {
+  id: number;
+  name: string;
+  color: string | null;
+  photo_url: string | null;
+  chores_count: number;
+  coins_earned: number;
+  average_grade: number | null;
+  five_star_count: number;
+  top_chore: { title: string; count: number } | null;
+  /** month is 1-12 (Manila time). */
+  busiest_month: { month: number; count: number } | null;
+  /** Oldest first. */
+  chores: WrappedChore[];
+}
+
+export interface YearWrapped {
+  year: number;
+  totals: { chores: number; coins: number; photos: number };
+  /** Ranked most chores first; coins earned breaks a tie. */
+  kids: WrappedKid[];
+}
+
+export async function getYearWrapped(token: string, year?: number): Promise<YearWrapped> {
+  const qs = year != null ? `?year=${year}` : '';
+  const res = await apiFetch(`/year_wrapped${qs}`, { headers: authHeaders(token) });
+  return json<YearWrapped>(res);
+}

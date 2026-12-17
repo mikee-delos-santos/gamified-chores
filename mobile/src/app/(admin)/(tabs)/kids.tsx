@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Check, Pencil, Trash2, X } from 'lucide-react-native';
+import { Check, ChevronRight, Pencil, Trash2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View } from 'react-native';
 
@@ -125,6 +125,30 @@ export default function AdminKids() {
                 </AppText>
               </Pressable>
             </View>
+
+            {/* The end-of-year recap, meant to be presented to the family. */}
+            <Pressable
+              onPress={() => router.push('/(admin)/wrapped')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#4a1fb8',
+                borderRadius: Radius.card,
+                paddingVertical: 16,
+                paddingHorizontal: 18,
+                marginBottom: 18,
+              }}>
+              <View>
+                <AppText size={13} weight={800} color="#d4f75b">
+                  Faye Coins
+                </AppText>
+                <AppText size={20} weight={900} color={Color.white}>
+                  {new Date().getFullYear()} Wrapped
+                </AppText>
+              </View>
+              <ChevronRight size={22} color="#d4f75b" strokeWidth={2.8} />
+            </Pressable>
 
             <Card style={{ gap: 10, padding: 16, marginBottom: 18 }}>
               <AppText size={16} weight={800} color={Color.navy}>
